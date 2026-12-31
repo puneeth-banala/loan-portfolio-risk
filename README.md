@@ -85,4 +85,4 @@ This is an independent student project for learning and research. It is not conn
 
 ## About me
 
-Banala Puneeth, final-year Computer Science student. [LinkedIn](https://www.linkedin.com/in/puneeth-banala)
+Puneeth Banala, 2026 Computer Science graduate. [LinkedIn](https://www.linkedin.com/in/puneeth-banala)
