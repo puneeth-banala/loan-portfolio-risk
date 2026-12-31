@@ -1,0 +1,79 @@
+// ============================================================
+// LOAN RISK PROJECT - STEP 6: CREDIT SCORE CUT-OFF TEST (PAGE 4)
+//
+// Before pasting this into DAX query view, create this table
+// (Modeling > New table). Do NOT connect it to any other table.
+//
+//   DIM_CUTOFF =
+//   DATATABLE(
+//       "Minimum score", STRING,
+//       "BANDS_REMOVED", INTEGER,
+//       { {"No minimum", 0}, {"660", 1}, {"700", 2}, {"740", 3} }
+//   )
+//
+// "Late" on this page means 90+ days late within 36 months.
+// This looks back at past loans. It does not predict new ones.
+// Loans with an unknown score are kept, not turned away.
+// ============================================================
+
+DEFINE
+
+    // How many of the lowest credit bands the chosen rule removes
+    MEASURE 'Key Measures'[Cutoff Bands Removed] =
+        SELECTEDVALUE(DIM_CUTOFF[BANDS_REMOVED], 0)
+
+    MEASURE 'Key Measures'[Loans Turned Away] =
+        VAR BandsRemoved = [Cutoff Bands Removed]
+        RETURN
+            CALCULATE(
+                [Loans Started],
+                KEEPFILTERS(DIM_CREDIT_BAND[SORT_ORDER] <= BandsRemoved)
+            ) + 0
+
+    MEASURE 'Key Measures'[Late Loans by 36m] =
+        SUM(FACT_SEGMENTS[SERIOUS_BY_36])
+
+    MEASURE 'Key Measures'[Late Loans Avoided] =
+        VAR BandsRemoved = [Cutoff Bands Removed]
+        RETURN
+            CALCULATE(
+                [Late Loans by 36m],
+                KEEPFILTERS(DIM_CREDIT_BAND[SORT_ORDER] <= BandsRemoved)
+            ) + 0
+
+    // Card 1: share of all loans the rule would have refused
+    MEASURE 'Key Measures'[Loans Turned Away %] =
+        DIVIDE([Loans Turned Away], [Loans Started])
+
+    // Card 2: share of the seriously late loans it would have caught
+    MEASURE 'Key Measures'[Late Loans Avoided %] =
+        DIVIDE([Late Loans Avoided], [Late Loans by 36m])
+
+    // Card 3: late rate among the loans that would remain
+    MEASURE 'Key Measures'[Late Rate After Cutoff] =
+        DIVIDE(
+            [Late Loans by 36m] - [Late Loans Avoided],
+            [Loans Started] - [Loans Turned Away]
+        )
+
+    // Card 4: the price of the rule. How many loans that did NOT go
+    // seriously late are refused for each late loan avoided.
+    MEASURE 'Key Measures'[Good Loans Lost per Late Loan] =
+        DIVIDE(
+            [Loans Turned Away] - [Late Loans Avoided],
+            [Late Loans Avoided]
+        )
+
+// ============================================================
+// TEST: all four rules side by side
+// ============================================================
+EVALUATE
+ADDCOLUMNS(
+    DIM_CUTOFF,
+    "Turned away", [Loans Turned Away],
+    "Turned away %", ROUND(100 * [Loans Turned Away %], 2),
+    "Late avoided %", ROUND(100 * [Late Loans Avoided %], 2),
+    "Late rate after %", ROUND(100 * [Late Rate After Cutoff], 2),
+    "Good lost per late", ROUND([Good Loans Lost per Late Loan], 1)
+)
+ORDER BY DIM_CUTOFF[BANDS_REMOVED]

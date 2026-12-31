@@ -1,0 +1,268 @@
+// ============================================================
+// LOAN RISK PROJECT - STEP 5: DAX MEASURES
+//
+// Before pasting this into DAX query view, create two tables
+// (Modeling > New table):
+//
+//   Key Measures = ROW("Note", "Holds the measures")
+//   DIM_AGE = SELECTCOLUMNS(GENERATESERIES(0, 88, 1), "LOAN_AGE", [Value])
+//
+// Do NOT connect DIM_AGE to any other table.
+// ============================================================
+
+DEFINE
+
+    // ---------- PAGE 1: OVERVIEW ----------
+
+    // The last month in the current selection
+    MEASURE 'Key Measures'[Latest Month] =
+        MAX(DIM_MONTH[REPORT_MONTH])
+
+    // Loans running in that one month. Months are never added together,
+    // because the same loan would be counted many times.
+    MEASURE 'Key Measures'[Active Loans] =
+        VAR LastMonth = [Latest Month]
+        RETURN
+            CALCULATE(
+                SUM(FACT_MONTHLY[ACTIVE_LOANS]),
+                DIM_MONTH[REPORT_MONTH] = LastMonth
+            )
+
+    MEASURE 'Key Measures'[Active Balance] =
+        VAR LastMonth = [Latest Month]
+        RETURN
+            CALCULATE(
+                SUM(FACT_MONTHLY[ACTIVE_BALANCE]),
+                DIM_MONTH[REPORT_MONTH] = LastMonth
+            )
+
+    MEASURE 'Key Measures'[90+ Late Loans] =
+        VAR LastMonth = [Latest Month]
+        RETURN
+            CALCULATE(
+                SUM(FACT_MONTHLY[LATE_90_PLUS]),
+                DIM_MONTH[REPORT_MONTH] = LastMonth
+            )
+
+    MEASURE 'Key Measures'[30+ Late Loans] =
+        VAR LastMonth = [Latest Month]
+        RETURN
+            CALCULATE(
+                SUM(FACT_MONTHLY[LATE_30_59])
+                    + SUM(FACT_MONTHLY[LATE_60_89])
+                    + SUM(FACT_MONTHLY[LATE_90_PLUS]),
+                DIM_MONTH[REPORT_MONTH] = LastMonth
+            )
+
+    MEASURE 'Key Measures'[30+ Late Rate] =
+        DIVIDE([30+ Late Loans], [Active Loans])
+
+    MEASURE 'Key Measures'[90+ Late Rate] =
+        DIVIDE([90+ Late Loans], [Active Loans])
+
+    // ---------- SAME MONTH LAST YEAR ----------
+
+    MEASURE 'Key Measures'[Active Loans LY] =
+        VAR MonthLastYear = EDATE([Latest Month], -12)
+        RETURN
+            CALCULATE(
+                [Active Loans],
+                REMOVEFILTERS(DIM_MONTH),
+                DIM_MONTH[REPORT_MONTH] = MonthLastYear
+            )
+
+    MEASURE 'Key Measures'[Active Balance LY] =
+        VAR MonthLastYear = EDATE([Latest Month], -12)
+        RETURN
+            CALCULATE(
+                [Active Balance],
+                REMOVEFILTERS(DIM_MONTH),
+                DIM_MONTH[REPORT_MONTH] = MonthLastYear
+            )
+
+    MEASURE 'Key Measures'[30+ Late Rate LY] =
+        VAR MonthLastYear = EDATE([Latest Month], -12)
+        RETURN
+            CALCULATE(
+                [30+ Late Rate],
+                REMOVEFILTERS(DIM_MONTH),
+                DIM_MONTH[REPORT_MONTH] = MonthLastYear
+            )
+
+    MEASURE 'Key Measures'[90+ Late Rate LY] =
+        VAR MonthLastYear = EDATE([Latest Month], -12)
+        RETURN
+            CALCULATE(
+                [90+ Late Rate],
+                REMOVEFILTERS(DIM_MONTH),
+                DIM_MONTH[REPORT_MONTH] = MonthLastYear
+            )
+
+    MEASURE 'Key Measures'[Active Loans YoY %] =
+        DIVIDE([Active Loans] - [Active Loans LY], [Active Loans LY])
+
+    MEASURE 'Key Measures'[Active Balance YoY %] =
+        DIVIDE([Active Balance] - [Active Balance LY], [Active Balance LY])
+
+    // Change in percentage points: 1.50% to 1.80% is +0.30 points
+    MEASURE 'Key Measures'[30+ Late Rate Change (pts)] =
+        IF(
+            NOT ISBLANK([30+ Late Rate LY]),
+            100 * ([30+ Late Rate] - [30+ Late Rate LY])
+        )
+
+    MEASURE 'Key Measures'[90+ Late Rate Change (pts)] =
+        IF(
+            NOT ISBLANK([90+ Late Rate LY]),
+            100 * ([90+ Late Rate] - [90+ Late Rate LY])
+        )
+
+    // ---------- PAGE 2: VINTAGES ----------
+
+    MEASURE 'Key Measures'[Loans Started] =
+        SUM(FACT_SEGMENTS[LOANS])
+
+    // Share of loans that became serious by each age.
+    // The line stops at the vintage's fair age.
+    MEASURE 'Key Measures'[Cumulative 90+ Rate] =
+        VAR AgeShown = MAX(DIM_AGE[LOAN_AGE])
+        VAR FairAge = MIN(DIM_VINTAGE[FAIR_AGE])
+        VAR SeriousSoFar =
+            CALCULATE(
+                SUM(FACT_VINTAGE_AGE[NEW_SERIOUS_LOANS]),
+                FACT_VINTAGE_AGE[LOAN_AGE] <= AgeShown
+            ) + 0
+        RETURN
+            IF(AgeShown <= FairAge, DIVIDE(SeriousSoFar, [Loans Started]))
+
+    MEASURE 'Key Measures'[Cumulative Paid Off Rate] =
+        VAR AgeShown = MAX(DIM_AGE[LOAN_AGE])
+        VAR FairAge = MIN(DIM_VINTAGE[FAIR_AGE])
+        VAR PaidOffSoFar =
+            CALCULATE(
+                SUM(FACT_VINTAGE_AGE[NEW_PAID_OFF_LOANS]),
+                FACT_VINTAGE_AGE[LOAN_AGE] <= AgeShown
+            ) + 0
+        RETURN
+            IF(AgeShown <= FairAge, DIVIDE(PaidOffSoFar, [Loans Started]))
+
+    // ---------- PAGE 3: ROLL RATES ----------
+
+    MEASURE 'Key Measures'[Loans Moved] =
+        SUM(FACT_TRANSITIONS[LOANS_MOVED])
+
+    // Loans that moved to this stage, out of all loans in the "from" stage
+    MEASURE 'Key Measures'[Roll Rate] =
+        DIVIDE(
+            [Loans Moved],
+            CALCULATE([Loans Moved], REMOVEFILTERS(DIM_TO_STAGE))
+        )
+
+    MEASURE 'Key Measures'[Roll 30 to 60] =
+        CALCULATE(
+            [Roll Rate],
+            DIM_STAGE[STAGE] = "30-59 days late",
+            DIM_TO_STAGE[TO_STAGE] = "60-89 days late"
+        )
+
+    MEASURE 'Key Measures'[Roll 60 to 90] =
+        CALCULATE(
+            [Roll Rate],
+            DIM_STAGE[STAGE] = "60-89 days late",
+            DIM_TO_STAGE[TO_STAGE] = "90+ days late"
+        )
+
+    MEASURE 'Key Measures'[Back on Time from 30] =
+        CALCULATE(
+            [Roll Rate],
+            DIM_STAGE[STAGE] = "30-59 days late",
+            DIM_TO_STAGE[TO_STAGE] = "On time"
+        )
+
+    // Share of loans paid off in a month, then turned into a yearly rate
+    MEASURE 'Key Measures'[Monthly Prepay Rate] =
+        DIVIDE(
+            CALCULATE([Loans Moved], DIM_TO_STAGE[TO_STAGE] = "Paid off"),
+            [Loans Moved]
+        )
+
+    MEASURE 'Key Measures'[CPR] =
+        VAR MonthlyRate = [Monthly Prepay Rate]
+        RETURN
+            IF(NOT ISBLANK(MonthlyRate), 1 - POWER(1 - MonthlyRate, 12))
+
+    // ---------- PAGE 4: SEGMENTS AND STATES ----------
+
+    MEASURE 'Key Measures'[Serious by 24m Rate] =
+        DIVIDE(SUM(FACT_SEGMENTS[SERIOUS_BY_24]), [Loans Started])
+
+    MEASURE 'Key Measures'[Serious by 36m Rate] =
+        DIVIDE(SUM(FACT_SEGMENTS[SERIOUS_BY_36]), [Loans Started])
+
+    MEASURE 'Key Measures'[State Loans] =
+        SUM(FACT_STATE[LOANS])
+
+    MEASURE 'Key Measures'[State Serious by 36m Rate] =
+        DIVIDE(SUM(FACT_STATE[SERIOUS_BY_36]), [State Loans])
+
+    // Rates from small states jump around, so they are marked
+    MEASURE 'Key Measures'[State Group Size] =
+        IF(
+            NOT ISBLANK([State Loans]),
+            IF([State Loans] < 2000, "Small group", "Enough loans")
+        )
+
+
+// ============================================================
+// TEST 1: Power BI against the results already seen in Snowflake.
+// All 11 lines should say PASS.
+// ============================================================
+EVALUATE
+VAR Results =
+    UNION(
+        ROW("No", 1, "Test", "Loans started",
+            "Power BI", [Loans Started], "Snowflake", 200000),
+        ROW("No", 2, "Test", "2019 serious by 24 months %",
+            "Power BI", ROUND(100 * CALCULATE([Serious by 24m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2019), 2), "Snowflake", 4.63),
+        ROW("No", 3, "Test", "2018 serious by 36 months %",
+            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2018), 2), "Snowflake", 4.69),
+        ROW("No", 4, "Test", "2022 serious by 36 months %",
+            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2022), 2), "Snowflake", 2.95),
+        ROW("No", 5, "Test", "2021 cumulative line at age 36 %",
+            "Power BI", ROUND(100 * CALCULATE([Cumulative 90+ Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2021, DIM_AGE[LOAN_AGE] = 36), 2), "Snowflake", 1.40),
+        ROW("No", 6, "Test", "30-59 to 60-89 roll rate %",
+            "Power BI", ROUND(100 * [Roll 30 to 60], 2), "Snowflake", 21.12),
+        ROW("No", 7, "Test", "60-89 to 90+ roll rate %",
+            "Power BI", ROUND(100 * [Roll 60 to 90], 2), "Snowflake", 47.00),
+        ROW("No", 8, "Test", "30-59 back on time %",
+            "Power BI", ROUND(100 * [Back on Time from 30], 2), "Snowflake", 41.52),
+        ROW("No", 9, "Test", "DTI above 40, serious by 36 months %",
+            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_DTI_BAND[DTI_BAND] = "Above 40%"), 2), "Snowflake", 5.00),
+        ROW("No", 10, "Test", "New York serious by 36 months %",
+            "Power BI", ROUND(100 * CALCULATE([State Serious by 36m Rate], DIM_STATE[STATE_NAME] = "New York"), 2), "Snowflake", 5.10),
+        ROW("No", 11, "Test", "Florida loans",
+            "Power BI", CALCULATE([State Loans], DIM_STATE[STATE_NAME] = "Florida"), "Snowflake", 14574)
+    )
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Status", IF(ABS([Power BI] - [Snowflake]) < 0.006, "PASS", "FAIL")
+    )
+ORDER BY [No]
+
+
+// ============================================================
+// TEST 2: the numbers for the Page 1 cards.
+// ============================================================
+EVALUATE
+ROW(
+    "Latest month", [Latest Month],
+    "Active loans", [Active Loans],
+    "Active balance", [Active Balance],
+    "Active loans YoY", [Active Loans YoY %],
+    "30+ late rate", [30+ Late Rate],
+    "30+ change pts", [30+ Late Rate Change (pts)],
+    "90+ late rate", [90+ Late Rate],
+    "90+ change pts", [90+ Late Rate Change (pts)],
+    "CPR all months", [CPR]
+)

@@ -1,0 +1,62 @@
+{
+  "name": "Loan Risk",
+  "dataColors": ["#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#6A4CE2", "#EC4647"],
+  "background": "#FFFFFF",
+  "foreground": "#1B2A3D",
+  "foregroundNeutralSecondary": "#5B6B7F",
+  "backgroundLight": "#F3F5F8",
+  "backgroundNeutral": "#D9DFE7",
+  "tableAccent": "#257DE0",
+  "good": "#008A17",
+  "neutral": "#F2A600",
+  "bad": "#C9302C",
+  "maximum": "#0E3D7E",
+  "center": "#6AABF1",
+  "minimum": "#CCE3FD",
+  "textClasses": {
+    "title": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#1B2A3D" },
+    "label": { "fontFace": "Segoe UI", "fontSize": 10, "color": "#5B6B7F" },
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 24, "color": "#1B2A3D" },
+    "header": { "fontFace": "Segoe UI Semibold", "fontSize": 11, "color": "#1B2A3D" }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "show": true, "color": { "solid": { "color": "#FFFFFF" } }, "transparency": 0 }],
+        "border": [{ "show": true, "color": { "solid": { "color": "#E1E6ED" } }, "radius": 8 }],
+        "dropShadow": [{ "show": false }],
+        "title": [{ "show": true, "fontFamily": "Segoe UI Semibold", "fontSize": 12, "fontColor": { "solid": { "color": "#1B2A3D" } }, "alignment": "left", "titleWrap": true }]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#F3F5F8" } }, "transparency": 0 }],
+        "outspace": [{ "color": { "solid": { "color": "#E8ECF1" } }, "transparency": 0 }]
+      }
+    },
+    "lineChart": {
+      "*": {
+        "categoryAxis": [{ "showAxisTitle": false, "gridlineShow": false, "fontSize": 10 }],
+        "valueAxis": [{ "showAxisTitle": false, "gridlineShow": true, "gridlineColor": { "solid": { "color": "#E8ECF1" } }, "fontSize": 10 }],
+        "lineStyles": [{ "strokeWidth": 2, "showMarker": false }],
+        "legend": [{ "show": true, "position": "Top", "showTitle": false, "fontSize": 10 }]
+      }
+    },
+    "clusteredBarChart": {
+      "*": {
+        "categoryAxis": [{ "showAxisTitle": false, "fontSize": 10 }],
+        "valueAxis": [{ "show": false, "showAxisTitle": false, "gridlineShow": false }],
+        "labels": [{ "show": true, "fontSize": 10, "color": { "solid": { "color": "#1B2A3D" } } }],
+        "legend": [{ "show": false }]
+      }
+    },
+    "clusteredColumnChart": {
+      "*": {
+        "categoryAxis": [{ "showAxisTitle": false, "fontSize": 10 }],
+        "valueAxis": [{ "show": false, "showAxisTitle": false, "gridlineShow": false }],
+        "labels": [{ "show": true, "fontSize": 10, "color": { "solid": { "color": "#1B2A3D" } } }],
+        "legend": [{ "show": false }]
+      }
+    }
+  }
+}
