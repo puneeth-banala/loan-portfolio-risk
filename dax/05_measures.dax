@@ -8,6 +8,10 @@
 //   DIM_AGE = SELECTCOLUMNS(GENERATESERIES(0, 88, 1), "LOAN_AGE", [Value])
 //
 // Do NOT connect DIM_AGE to any other table.
+//
+// Two columns were renamed in the model to read better:
+//   DIM_VINTAGE[VINTAGE_YEAR]    -> Loan year
+//   DIM_CREDIT_BAND[CREDIT_BAND] -> Credit score
 // ============================================================
 
 DEFINE
@@ -179,6 +183,13 @@ DEFINE
             DIM_TO_STAGE[TO_STAGE] = "On time"
         )
 
+    MEASURE 'Key Measures'[Back on Time from 60] =
+        CALCULATE(
+            [Roll Rate],
+            DIM_STAGE[STAGE] = "60-89 days late",
+            DIM_TO_STAGE[TO_STAGE] = "On time"
+        )
+
     // Share of loans paid off in a month, then turned into a yearly rate
     MEASURE 'Key Measures'[Monthly Prepay Rate] =
         DIVIDE(
@@ -213,6 +224,20 @@ DEFINE
         )
 
 
+    MEASURE 'Key Measures'[State Late Loans] =
+        SUM(FACT_STATE[SERIOUS_BY_36])
+
+    // For the "10 highest states" chart. A state needs at least 1% of the
+    // selected loans, and never fewer than 300.
+    MEASURE 'Key Measures'[State Rate (Large States)] =
+        VAR AllLoans =
+            CALCULATE([State Loans], REMOVEFILTERS(DIM_STATE))
+        VAR MinimumLoans =
+            MAX(300, 0.01 * AllLoans)
+        RETURN
+            IF([State Loans] >= MinimumLoans, [State Serious by 36m Rate])
+
+
 // ============================================================
 // TEST 1: Power BI against the results already seen in Snowflake.
 // All 11 lines should say PASS.
@@ -223,13 +248,13 @@ VAR Results =
         ROW("No", 1, "Test", "Loans started",
             "Power BI", [Loans Started], "Snowflake", 200000),
         ROW("No", 2, "Test", "2019 serious by 24 months %",
-            "Power BI", ROUND(100 * CALCULATE([Serious by 24m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2019), 2), "Snowflake", 4.63),
+            "Power BI", ROUND(100 * CALCULATE([Serious by 24m Rate], DIM_VINTAGE[Loan year] = 2019), 2), "Snowflake", 4.63),
         ROW("No", 3, "Test", "2018 serious by 36 months %",
-            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2018), 2), "Snowflake", 4.69),
+            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[Loan year] = 2018), 2), "Snowflake", 4.69),
         ROW("No", 4, "Test", "2022 serious by 36 months %",
-            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2022), 2), "Snowflake", 2.95),
+            "Power BI", ROUND(100 * CALCULATE([Serious by 36m Rate], DIM_VINTAGE[Loan year] = 2022), 2), "Snowflake", 2.95),
         ROW("No", 5, "Test", "2021 cumulative line at age 36 %",
-            "Power BI", ROUND(100 * CALCULATE([Cumulative 90+ Rate], DIM_VINTAGE[VINTAGE_YEAR] = 2021, DIM_AGE[LOAN_AGE] = 36), 2), "Snowflake", 1.40),
+            "Power BI", ROUND(100 * CALCULATE([Cumulative 90+ Rate], DIM_VINTAGE[Loan year] = 2021, DIM_AGE[LOAN_AGE] = 36), 2), "Snowflake", 1.40),
         ROW("No", 6, "Test", "30-59 to 60-89 roll rate %",
             "Power BI", ROUND(100 * [Roll 30 to 60], 2), "Snowflake", 21.12),
         ROW("No", 7, "Test", "60-89 to 90+ roll rate %",
